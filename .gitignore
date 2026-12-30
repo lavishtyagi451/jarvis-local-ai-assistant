@@ -17,6 +17,8 @@ config.json
 logs/
 *.log
 learned_commands.json
+preferences.json
+capabilities.json
 
 # Downloaded offline speech models
 models/

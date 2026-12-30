@@ -1,4 +1,12 @@
 # Core optional voice dependencies (text mode works with Python stdlib only)
 vosk>=0.3.45
+faster-whisper>=1.0.0
 sounddevice>=0.4.6
 pyttsx3>=2.90
+
+# Screen observation & safe desktop interaction
+mss>=9.0.0
+Pillow>=10.0.0
+uiautomation>=2.0.18
+pyautogui>=0.9.54
+pytesseract>=0.3.10
