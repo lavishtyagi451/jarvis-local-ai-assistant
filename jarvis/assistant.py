@@ -8,13 +8,26 @@ from enum import Enum
 
 from jarvis.actions.router import ActionRouter
 from jarvis.audio.base import AudioError, AudioSource
-from jarvis.commands.models import ActionResult
+from jarvis.commands.models import ActionResult, IntentType, ParsedCommand
 from jarvis.commands.parser import CommandParser
 from jarvis.config import AssistantConfig
+from jarvis.llm import OpenRouterBrain
+from jarvis.memory import CommandMemory
 from jarvis.speech.base import SpeechRecognizer, TextToSpeech
 from jarvis.speech.wake_word import KeywordWakeWordDetector
 
 logger = logging.getLogger("jarvis.assistant")
+
+CONFIRMABLE_INTENTS = {
+    IntentType.OPEN_APP,
+    IntentType.OPEN_FOLDER,
+    IntentType.OPEN_WEBSITE,
+    IntentType.WEB_SEARCH,
+    IntentType.YOUTUBE_SEARCH,
+}
+
+_AFFIRMATIVE_WORDS = {"yes", "yeah", "yep", "sure", "ok", "okay", "do it", "go ahead", "confirm", "please", "yes sir"}
+_NEGATIVE_WORDS = {"no", "nope", "cancel", "stop", "don't", "do not", "never mind", "nevermind"}
 
 
 class AssistantState(str, Enum):
@@ -38,6 +51,8 @@ class JarvisAssistant:
         audio_source: AudioSource | None = None,
         recognizer: SpeechRecognizer | None = None,
         wake_detector: KeywordWakeWordDetector | None = None,
+        memory: CommandMemory | None = None,
+        llm_brain: OpenRouterBrain | None = None,
     ) -> None:
         self.config = config
         self.parser = parser
@@ -46,6 +61,8 @@ class JarvisAssistant:
         self.audio_source = audio_source
         self.recognizer = recognizer
         self.wake_detector = wake_detector or KeywordWakeWordDetector(config.wake_word)
+        self.memory = memory
+        self.llm_brain = llm_brain
         self.state = AssistantState.IDLE
         self._last_speech_end = 0.0
 
@@ -72,11 +89,41 @@ class JarvisAssistant:
     def _in_echo_cooldown(self) -> bool:
         return (time.monotonic() - self._last_speech_end) < self.config.post_speech_cooldown_seconds
 
-    def handle_text_command(self, raw_text: str) -> ActionResult:
-        """Parse, route, and respond to a single text command."""
-        self._set_state(AssistantState.PROCESSING)
-        parsed = self.parser.parse(raw_text)
-        logger.info("Parsed intent=%s target='%s' from '%s'", parsed.intent.value, parsed.target, raw_text)
+    def _is_affirmative(self, text: str) -> bool:
+        cleaned = text.strip().lower().strip(".,!? ")
+        if cleaned in _AFFIRMATIVE_WORDS:
+            return True
+        return cleaned.startswith(("yes", "yeah", "yep", "sure", "go ahead", "do it"))
+
+    def _is_negative(self, text: str) -> bool:
+        cleaned = text.strip().lower().strip(".,!? ")
+        if cleaned in _NEGATIVE_WORDS:
+            return True
+        return cleaned.startswith(("no", "nope", "cancel", "never mind"))
+
+    def _confirm_command(self, interactive_voice: bool = False) -> bool:
+        """Ask the user 'Should I do that command?' and return True if approved."""
+        self.speak("Should I do that command?")
+        if interactive_voice and self.audio_source is not None and self.recognizer is not None:
+            reply = self._listen_for_command()
+            if reply:
+                print(f"u = {reply}")
+                return self._is_affirmative(reply) and not self._is_negative(reply)
+            return False
+
+        try:
+            reply = input("u = ").strip()
+        except (EOFError, KeyboardInterrupt):
+            return False
+        return self._is_affirmative(reply) and not self._is_negative(reply)
+
+    def _execute_parsed(self, parsed: ParsedCommand, interactive_voice: bool = False, confirm: bool = True) -> ActionResult:
+        if confirm and self.config.confirm_commands and parsed.intent in CONFIRMABLE_INTENTS:
+            if not self._confirm_command(interactive_voice=interactive_voice):
+                self.speak("Okay, command cancelled, sir.")
+                self._set_state(AssistantState.IDLE)
+                return ActionResult(success=False, message="Command cancelled by user.")
+
         result = self.router.route(parsed)
         self.speak(result.message)
         if result.should_stop:
@@ -85,22 +132,84 @@ class JarvisAssistant:
             self._set_state(AssistantState.IDLE)
         return result
 
-    def run_text_loop(self) -> None:
-        """Interactive keyboard/text mode requiring no microphone."""
+    def _try_learn_or_llm(self, raw_text: str, interactive_voice: bool = False) -> ActionResult:
+        """Handle unknown commands via optional OpenRouter LLM brain or alias learning."""
+        if self.llm_brain is not None and self.llm_brain.enabled:
+            llm_response = self.llm_brain.ask(raw_text)
+            if llm_response is not None:
+                if llm_response.command is not None:
+                    # Save learned phrasing automatically for future offline speed.
+                    if self.memory is not None and llm_response.command.intent != IntentType.UNKNOWN:
+                        canonical = f"{llm_response.command.intent.value} {llm_response.command.target}".strip()
+                        logger.info("LLM mapped '%s' -> %s", raw_text, canonical)
+                    if llm_response.reply:
+                        self.speak(llm_response.reply)
+                    return self._execute_parsed(llm_response.command, interactive_voice=interactive_voice)
+                self.speak(llm_response.reply)
+                self._set_state(AssistantState.IDLE)
+                return ActionResult(success=True, message=llm_response.reply)
+
+        if self.memory is not None and not interactive_voice:
+            self.speak(
+                "I couldn't perform that command yet, sir. "
+                "Type the built-in command I should learn for it, or press Enter to skip."
+            )
+            try:
+                taught = input("teach = ").strip()
+            except (EOFError, KeyboardInterrupt):
+                taught = ""
+            if taught:
+                taught_parsed = self.parser.parse(taught)
+                if taught_parsed.intent != IntentType.UNKNOWN:
+                    self.memory.learn(raw_text, taught, self.config.wake_word)
+                    self.speak(f"Got it, sir. I updated my memory and will remember that command.")
+                    return self._execute_parsed(taught_parsed, interactive_voice=False)
+
+        msg = "Sorry sir, I didn't understand that command. Say 'help' to hear what I can do."
+        self.speak(msg)
         self._set_state(AssistantState.IDLE)
-        self.speak(f"{self.config.assistant_name} ready in text mode. Type a command or 'stop listening'.")
+        return ActionResult(success=False, message=msg)
+
+    def handle_text_command(
+        self,
+        raw_text: str,
+        interactive_voice: bool = False,
+        confirm: bool = True,
+    ) -> ActionResult:
+        """Parse, confirm, route, and respond to a single command."""
+        self._set_state(AssistantState.PROCESSING)
+
+        candidate_text = raw_text
+        if self.memory is not None:
+            learned = self.memory.resolve(raw_text, self.config.wake_word)
+            if learned:
+                logger.info("Resolved learned alias '%s' -> '%s'", raw_text, learned)
+                candidate_text = learned
+
+        parsed = self.parser.parse(candidate_text)
+        logger.info("Parsed intent=%s target='%s' from '%s'", parsed.intent.value, parsed.target, raw_text)
+
+        if parsed.intent == IntentType.UNKNOWN:
+            return self._try_learn_or_llm(raw_text, interactive_voice=interactive_voice)
+
+        return self._execute_parsed(parsed, interactive_voice=interactive_voice, confirm=confirm)
+
+    def run_text_loop(self) -> None:
+        """Interactive keyboard/text mode with full voice output."""
+        self._set_state(AssistantState.IDLE)
+        self.speak(f"{self.config.assistant_name} ready, sir. Type a command or 'stop listening'.")
         while self.state != AssistantState.STOPPED:
             try:
-                user_input = input("You: ").strip()
+                user_input = input("u = ").strip()
             except (EOFError, KeyboardInterrupt):
-                self.speak("Stopping now. Goodbye.")
+                self.speak("Stopping now. Goodbye, sir.")
                 self._set_state(AssistantState.STOPPED)
                 break
 
             if not user_input:
                 continue
 
-            self.handle_text_command(user_input)
+            self.handle_text_command(user_input, interactive_voice=False, confirm=True)
 
     def _listen_for_command(self) -> str | None:
         """Wait for a single spoken command until command_timeout_seconds elapses."""
@@ -146,18 +255,18 @@ class JarvisAssistant:
 
                 if inline_command:
                     print(f"u = {inline_command}")
-                    self.handle_text_command(inline_command)
+                    self.handle_text_command(inline_command, interactive_voice=True, confirm=True)
                     continue
 
                 self._set_state(AssistantState.AWAITING_COMMAND)
-                self.speak("Yes? I'm listening.")
+                self.speak("Yes, sir.")
                 command_text = self._listen_for_command()
                 if not command_text:
-                    self.speak("I didn't hear a command. Going back to sleep.")
+                    self.speak("I didn't hear a command, sir. Going back to sleep.")
                     continue
 
                 print(f"u = {command_text}")
-                self.handle_text_command(command_text)
+                self.handle_text_command(command_text, interactive_voice=True, confirm=True)
         except KeyboardInterrupt:
             logger.info("Voice loop interrupted by user.")
             self.speak("Stopping now. Goodbye.")

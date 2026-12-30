@@ -43,9 +43,12 @@ class AssistantConfig:
     block_size: int = 4000
     command_timeout_seconds: float = 8.0
     post_speech_cooldown_seconds: float = 0.6
-    vosk_model_path: str = "models/vosk-model-small-en-us-0.15"
+    confirm_commands: bool = True
+    vosk_model_path: str = "models/vosk-model-en-us-0.22-lgraph"
     tts_rate: int = 180
     tts_volume: float = 1.0
+    openrouter_model: str = "meta-llama/llama-3.3-70b-instruct:free"
+    learned_commands_path: str = "learned_commands.json"
     search_engine_url: str = "https://www.google.com/search?q={query}"
     youtube_search_url: str = "https://www.youtube.com/results?search_query={query}"
     log_file: str = "logs/jarvis.log"
@@ -126,9 +129,12 @@ def load_config(config_path: str | Path | None = None) -> AssistantConfig:
         block_size=int(raw_data.get("block_size", 4000)),
         command_timeout_seconds=float(raw_data.get("command_timeout_seconds", 8.0)),
         post_speech_cooldown_seconds=float(raw_data.get("post_speech_cooldown_seconds", 0.6)),
-        vosk_model_path=str(raw_data.get("vosk_model_path", "models/vosk-model-small-en-us-0.15")),
+        confirm_commands=bool(raw_data.get("confirm_commands", True)),
+        vosk_model_path=str(raw_data.get("vosk_model_path", "models/vosk-model-en-us-0.22-lgraph")),
         tts_rate=int(raw_data.get("tts_rate", 180)),
         tts_volume=float(raw_data.get("tts_volume", 1.0)),
+        openrouter_model=str(raw_data.get("openrouter_model", "meta-llama/llama-3.3-70b-instruct:free")),
+        learned_commands_path=str(raw_data.get("learned_commands_path", "learned_commands.json")),
         search_engine_url=str(raw_data.get("search_engine_url", "https://www.google.com/search?q={query}")),
         youtube_search_url=str(raw_data.get("youtube_search_url", "https://www.youtube.com/results?search_query={query}")),
         log_file=str(raw_data.get("log_file", "logs/jarvis.log")),

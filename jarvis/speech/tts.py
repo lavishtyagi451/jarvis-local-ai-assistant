@@ -21,25 +21,31 @@ class Pyttsx3TTS:
     """Offline local text-to-speech using pyttsx3 (Windows SAPI5 by default)."""
 
     def __init__(self, rate: int = 180, volume: float = 1.0, fallback_prefix: str = "Jarvis") -> None:
+        self.rate = rate
+        self.volume = volume
         self._fallback = ConsoleTTS(prefix=fallback_prefix)
-        self._engine = None
+        self._available = False
         try:
-            import pyttsx3
+            import pyttsx3  # noqa: F401
 
-            engine = pyttsx3.init()
-            engine.setProperty("rate", rate)
-            engine.setProperty("volume", volume)
-            self._engine = engine
-            logger.info("Initialized pyttsx3 TTS engine (rate=%d, volume=%.2f).", rate, volume)
+            self._available = True
+            logger.info("pyttsx3 TTS available (rate=%d, volume=%.2f).", rate, volume)
         except Exception as exc:
             logger.warning("pyttsx3 unavailable (%s); falling back to console output.", exc)
 
     def speak(self, text: str) -> None:
         print(f"Jarvis: {text}")
-        if self._engine is None:
+        if not self._available:
             return
         try:
-            self._engine.say(text)
-            self._engine.runAndWait()
+            import pyttsx3
+
+            # Re-initializing per utterance avoids pyttsx3/SAPI5 hanging after the first call on Windows.
+            engine = pyttsx3.init()
+            engine.setProperty("rate", self.rate)
+            engine.setProperty("volume", self.volume)
+            engine.say(text)
+            engine.runAndWait()
+            engine.stop()
         except Exception as exc:
             logger.warning("TTS playback error (%s); continuing with text output.", exc)

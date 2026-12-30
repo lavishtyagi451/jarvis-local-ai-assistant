@@ -14,7 +14,9 @@ from jarvis.audio.base import AudioError
 from jarvis.audio.microphone import SoundDeviceAudioSource
 from jarvis.commands.parser import CommandParser
 from jarvis.config import ConfigError, load_config
+from jarvis.llm import OpenRouterBrain
 from jarvis.logging_utils import setup_logging
+from jarvis.memory import CommandMemory
 from jarvis.speech.base import SpeechError
 from jarvis.speech.stt import VoskSpeechRecognizer
 from jarvis.speech.tts import ConsoleTTS, Pyttsx3TTS
@@ -58,6 +60,8 @@ def build_assistant(config, mode: str, use_tts: bool = True) -> JarvisAssistant:
         known_websites=set(config.websites.keys()),
     )
     wake_detector = KeywordWakeWordDetector(config.wake_word)
+    memory = CommandMemory(config.learned_commands_path)
+    llm_brain = OpenRouterBrain(model=config.openrouter_model)
 
     if mode == "voice":
         tts = Pyttsx3TTS(rate=config.tts_rate, volume=config.tts_volume)
@@ -77,6 +81,8 @@ def build_assistant(config, mode: str, use_tts: bool = True) -> JarvisAssistant:
             audio_source=audio_source,
             recognizer=recognizer,
             wake_detector=wake_detector,
+            memory=memory,
+            llm_brain=llm_brain,
         )
 
     tts = Pyttsx3TTS(rate=config.tts_rate, volume=config.tts_volume) if use_tts else ConsoleTTS()
@@ -86,6 +92,8 @@ def build_assistant(config, mode: str, use_tts: bool = True) -> JarvisAssistant:
         router=router,
         tts=tts,
         wake_detector=wake_detector,
+        memory=memory,
+        llm_brain=llm_brain,
     )
 
 
@@ -103,11 +111,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.once is not None:
         assistant = build_assistant(config, mode="text", use_tts=False)
-        result = assistant.handle_text_command(args.once)
+        result = assistant.handle_text_command(args.once, confirm=False)
         return 0 if result.success else 1
 
     try:
-        assistant = build_assistant(config, mode=mode, use_tts=(mode == "voice"))
+        # Speak responses in BOTH voice mode and interactive text mode.
+        assistant = build_assistant(config, mode=mode, use_tts=True)
         if mode == "voice":
             assistant.run_voice_loop()
         else:
