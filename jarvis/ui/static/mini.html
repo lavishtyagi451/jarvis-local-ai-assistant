@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jarvis Mini-Bar</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="mini-body">
+  <div class="mini-card">
+    <form class="mini-top" id="miniForm">
+      <div class="orb" id="miniOrb"></div>
+      <input id="miniInput" type="text" placeholder="Ask Jarvis anything..." autofocus autocomplete="off" />
+      <button type="button" class="icon-btn" id="expandBtn" title="Expand to Main App">↗</button>
+    </form>
+    <div class="mini-reply" id="miniReply">Ready, sir.</div>
+    <div class="mini-chips" id="miniChips">
+      <span class="mini-chip" data-cmd="what is on my screen?">Inspect Screen</span>
+      <span class="mini-chip" data-cmd="open youtube">YouTube</span>
+      <span class="mini-chip" data-cmd="scroll down">Scroll Down</span>
+      <span class="mini-chip" data-cmd="open the first video">First Video</span>
+      <span class="mini-chip" data-cmd="pause the video">Pause</span>
+    </div>
+  </div>
+  <script>
+    const miniOrb = document.getElementById("miniOrb");
+    const miniInput = document.getElementById("miniInput");
+    const miniReply = document.getElementById("miniReply");
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    const ws = new WebSocket(`${proto}://${location.host}/ws`);
+
+    function setOrb(state) {
+      miniOrb.className = "orb";
+      if (state === "listening_for_wake_word" || state === "awaiting_command") miniOrb.classList.add("listening");
+      else if (state === "processing") miniOrb.classList.add("processing");
+      else if (state === "speaking") miniOrb.classList.add("speaking");
+    }
+
+    ws.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      if (data.type === "state") setOrb(data.state);
+      else if (data.type === "message" && data.entry) {
+        miniReply.textContent = data.entry.role === "user" ? `u = ${data.entry.text}` : data.entry.text;
+      } else if (data.type === "snapshot") {
+        setOrb(data.state);
+        const last = (data.history || []).slice(-1)[0];
+        if (last) miniReply.textContent = last.text;
+      }
+    };
+
+    function send(text) {
+      if (!text.trim()) return;
+      ws.send(JSON.stringify({ action: "command", text: text.trim() }));
+      miniInput.value = "";
+    }
+
+    document.getElementById("miniForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      send(miniInput.value);
+    });
+    document.getElementById("expandBtn").addEventListener("click", () => {
+      window.open("/", "JarvisMainApp", "width=1100,height=760");
+    });
+    document.querySelectorAll(".mini-chip").forEach((c) => {
+      c.addEventListener("click", () => send(c.dataset.cmd));
+    });
+  </script>
+</body>
+</html>

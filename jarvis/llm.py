@@ -319,3 +319,70 @@ class OllamaBrain:
         except Exception as exc:
             logger.warning("Ollama request failed (%s).", exc)
             return None
+
+
+class LMStudioBrain:
+    """Optional local LLM provider backed by LM Studio's OpenAI-compatible server."""
+
+    def __init__(
+        self,
+        model: str = "local-model",
+        base_url: str = "http://localhost:1234/v1/chat/completions",
+        timeout_seconds: float = 25.0,
+        enabled: bool = False,
+    ) -> None:
+        self.model = model
+        self.base_url = base_url
+        self.timeout_seconds = timeout_seconds
+        self._explicitly_enabled = enabled
+
+    @property
+    def enabled(self) -> bool:
+        return self._explicitly_enabled
+
+    def set_enabled(self, enabled: bool) -> None:
+        self._explicitly_enabled = enabled
+
+    def is_available(self) -> bool:
+        models_url = self.base_url.replace("/chat/completions", "/models")
+        try:
+            with urllib.request.urlopen(models_url, timeout=1.5) as resp:
+                return resp.status == 200
+        except Exception:
+            return False
+
+    def ask(
+        self,
+        user_text: str,
+        context_summary: str = "",
+        screen_summary: str = "",
+    ) -> LLMResponse | None:
+        if not self._explicitly_enabled:
+            return None
+
+        user_message = _build_user_message(user_text, context_summary, screen_summary)
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_message},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 350,
+        }
+        request = urllib.request.Request(
+            self.base_url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
+                body = json.loads(response.read().decode("utf-8"))
+            content = _extract_message_text(body)
+            if not content:
+                return None
+            return _parse_llm_content(content, user_text, provider=f"lmstudio:{self.model}")
+        except Exception as exc:
+            logger.warning("LM Studio request failed (%s).", exc)
+            return None

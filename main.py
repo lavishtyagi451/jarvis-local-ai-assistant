@@ -17,7 +17,7 @@ from jarvis.audio.microphone import SoundDeviceAudioSource
 from jarvis.commands.confirmation import ConfirmationPolicy
 from jarvis.commands.parser import CommandParser
 from jarvis.config import ConfigError, load_config
-from jarvis.llm import OllamaBrain, OpenRouterBrain
+from jarvis.llm import LMStudioBrain, OllamaBrain, OpenRouterBrain
 from jarvis.logging_utils import setup_logging
 from jarvis.memory import CapabilityStore, CommandMemory, PreferenceStore
 from jarvis.screen.actions import ScreenController
@@ -32,8 +32,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Jarvis Local Assistant")
     parser.add_argument(
         "--mode",
-        choices=("text", "voice"),
-        help="Run mode: 'text' (keyboard fallback) or 'voice' (wake-word loop).",
+        choices=("text", "voice", "gui"),
+        help="Run mode: 'gui' (System Tray + Mini-Bar + Main App), 'voice', or 'text'.",
     )
     parser.add_argument(
         "--config",
@@ -172,10 +172,46 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if result.success else 1
 
     try:
-        assistant = build_assistant(config, mode=mode, use_tts=True)
-        if mode == "voice":
+        if mode == "gui":
+            from jarvis.ui.desktop_app import launch_desktop_ui
+            from jarvis.ui.server import JarvisUIHub
+
+            assistant = build_assistant(config, mode="text", use_tts=True)
+            openrouter = OpenRouterBrain(model=config.openrouter_model)
+            lmstudio = LMStudioBrain()
+            ollama = OllamaBrain(model=config.ollama_model, enabled=config.ollama_enabled)
+            def _init_voice():
+                audio_source = SoundDeviceAudioSource(
+                    sample_rate=config.sample_rate,
+                    block_size=config.block_size,
+                )
+                try:
+                    recognizer = HybridWhisperVoskRecognizer(
+                        vosk_model_path=config.vosk_model_path,
+                        whisper_model_size=config.whisper_model_size,
+                        sample_rate=config.sample_rate,
+                        fast_wake_words={config.wake_word, f"hey {config.wake_word}"},
+                    )
+                except SpeechError:
+                    recognizer = VoskSpeechRecognizer(
+                        model_path=config.vosk_model_path,
+                        sample_rate=config.sample_rate,
+                    )
+                return audio_source, recognizer
+
+            hub = JarvisUIHub(
+                assistant,
+                openrouter=openrouter,
+                lmstudio=lmstudio,
+                ollama=ollama,
+                voice_factory=_init_voice,
+            )
+            launch_desktop_ui(hub, open_main_on_start=True)
+        elif mode == "voice":
+            assistant = build_assistant(config, mode="voice", use_tts=True)
             assistant.run_voice_loop()
         else:
+            assistant = build_assistant(config, mode="text", use_tts=True)
             assistant.run_text_loop()
     except (AudioError, SpeechError) as exc:
         logger.error("Voice mode unavailable: %s", exc)

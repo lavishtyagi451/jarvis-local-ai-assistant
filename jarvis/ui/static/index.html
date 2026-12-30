@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jarvis Local Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="orb" id="sideOrb"></div>
+        <div>
+          <h1>JARVIS</h1>
+          <span>Local AI Assistant</span>
+        </div>
+      </div>
+
+      <div class="side-section">
+        <button class="side-btn" id="newChatBtn">+ New Conversation</button>
+        <button class="side-btn" id="openMiniBtn">↗ Open Mini-Bar</button>
+      </div>
+
+      <div class="side-section">
+        <label for="modelSelect">Reasoning Brain</label>
+        <select id="modelSelect">
+          <option value="openrouter">OpenRouter (Free Cloud)</option>
+          <option value="lmstudio">LM Studio (localhost:1234)</option>
+          <option value="ollama">Ollama (Local)</option>
+          <option value="offline">Offline Rules Only</option>
+        </select>
+      </div>
+
+      <div class="side-section">
+        <label>Screen Awareness</label>
+        <div class="screen-pill" id="screenPill">Seeing: Desktop</div>
+      </div>
+
+      <div style="margin-top:auto;">
+        <button class="side-btn" id="observeBtn">Inspect Screen Now</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="status-badge">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusLabel">Idle</span>
+        </div>
+        <button class="icon-btn" id="miniHeaderBtn">Mini-Bar</button>
+      </header>
+
+      <section class="chat-scroll" id="chatScroll">
+        <div class="welcome" id="welcomeBlock">
+          <h2>Hello, sir.</h2>
+          <p>Speak with the wake word “Jarvis” or type a command below.</p>
+          <div class="chips">
+            <button class="chip" data-cmd="open youtube">Open YouTube</button>
+            <button class="chip" data-cmd="what is on my screen?">What's on my screen?</button>
+            <button class="chip" data-cmd="what time is it?">What time is it?</button>
+            <button class="chip" data-cmd="search for Python tutorials">Search Python tutorials</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="composer-wrap">
+        <form class="composer" id="commandForm">
+          <input id="commandInput" type="text" placeholder="Ask Jarvis or give a command..." autocomplete="off" />
+          <button type="button" class="icon-btn" id="micBtn">Mic Off</button>
+          <button type="button" class="icon-btn danger" id="stopBtn">Stop</button>
+          <button type="submit" class="icon-btn primary">Send</button>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
