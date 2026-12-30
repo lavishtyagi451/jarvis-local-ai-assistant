@@ -52,7 +52,14 @@ class JarvisUIHub:
         self.lmstudio = lmstudio
         self.ollama = ollama
         self._voice_factory = voice_factory
-        self.active_provider = "openrouter" if (openrouter and openrouter.enabled) else "offline"
+        if ollama and ollama.enabled:
+            self.active_provider = "ollama"
+        elif lmstudio and lmstudio.enabled:
+            self.active_provider = "lmstudio"
+        elif openrouter and openrouter.enabled:
+            self.active_provider = "openrouter"
+        else:
+            self.active_provider = "offline"
         self.history: list[dict[str, Any]] = []
         self.mic_enabled = False
         self._clients: set[WebSocket] = set()

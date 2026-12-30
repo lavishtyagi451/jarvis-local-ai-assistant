@@ -271,7 +271,7 @@ class OllamaBrain:
         self,
         model: str = "qwen2.5:3b",
         base_url: str = "http://localhost:11434",
-        timeout_seconds: float = 20.0,
+        timeout_seconds: float = 60.0,
         enabled: bool = False,
     ) -> None:
         self.model = model
@@ -304,6 +304,8 @@ class OllamaBrain:
             "model": self.model,
             "stream": False,
             "format": "json",
+            "keep_alive": "10m",
+            "options": {"num_ctx": 2048, "num_predict": 200},
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_message},
