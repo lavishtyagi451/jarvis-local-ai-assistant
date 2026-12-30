@@ -5,6 +5,7 @@
   "sample_rate": 16000,
   "block_size": 4000,
   "command_timeout_seconds": 8.0,
+  "awake_timeout_seconds": 240.0,
   "post_speech_cooldown_seconds": 0.6,
   "confirm_commands": true,
   "vosk_model_path": "models/vosk-model-en-us-0.22-lgraph",

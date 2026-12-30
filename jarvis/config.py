@@ -42,6 +42,7 @@ class AssistantConfig:
     sample_rate: int = 16000
     block_size: int = 4000
     command_timeout_seconds: float = 8.0
+    awake_timeout_seconds: float = 240.0
     post_speech_cooldown_seconds: float = 0.6
     confirm_commands: bool = True
     vosk_model_path: str = "models/vosk-model-en-us-0.22-lgraph"
@@ -64,8 +65,8 @@ class AssistantConfig:
             raise ConfigError("mode must be either 'text' or 'voice'.")
         if self.sample_rate <= 0 or self.block_size <= 0:
             raise ConfigError("sample_rate and block_size must be positive integers.")
-        if self.command_timeout_seconds <= 0:
-            raise ConfigError("command_timeout_seconds must be greater than zero.")
+        if self.command_timeout_seconds <= 0 or self.awake_timeout_seconds <= 0:
+            raise ConfigError("command_timeout_seconds and awake_timeout_seconds must be greater than zero.")
         if not (0.0 <= self.tts_volume <= 1.0):
             raise ConfigError("tts_volume must be between 0.0 and 1.0.")
 
@@ -128,6 +129,7 @@ def load_config(config_path: str | Path | None = None) -> AssistantConfig:
         sample_rate=int(raw_data.get("sample_rate", 16000)),
         block_size=int(raw_data.get("block_size", 4000)),
         command_timeout_seconds=float(raw_data.get("command_timeout_seconds", 8.0)),
+        awake_timeout_seconds=float(raw_data.get("awake_timeout_seconds", 240.0)),
         post_speech_cooldown_seconds=float(raw_data.get("post_speech_cooldown_seconds", 0.6)),
         confirm_commands=bool(raw_data.get("confirm_commands", True)),
         vosk_model_path=str(raw_data.get("vosk_model_path", "models/vosk-model-en-us-0.22-lgraph")),

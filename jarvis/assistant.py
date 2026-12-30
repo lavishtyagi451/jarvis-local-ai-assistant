@@ -211,10 +211,11 @@ class JarvisAssistant:
 
             self.handle_text_command(user_input, interactive_voice=False, confirm=True)
 
-    def _listen_for_command(self) -> str | None:
-        """Wait for a single spoken command until command_timeout_seconds elapses."""
+    def _listen_for_command(self, timeout_seconds: float | None = None) -> str | None:
+        """Wait for a single spoken command until timeout_seconds elapses."""
         assert self.audio_source is not None and self.recognizer is not None
-        deadline = time.monotonic() + self.config.command_timeout_seconds
+        wait_time = timeout_seconds if timeout_seconds is not None else self.config.command_timeout_seconds
+        deadline = time.monotonic() + wait_time
         self.recognizer.reset()
 
         while time.monotonic() < deadline and self.state != AssistantState.STOPPED:
@@ -228,8 +229,21 @@ class JarvisAssistant:
                 return transcript
         return None
 
+    def _run_awake_session(self) -> None:
+        """Stay awake without requiring the wake word until awake_timeout_seconds of silence."""
+        while self.state != AssistantState.STOPPED:
+            self._set_state(AssistantState.AWAITING_COMMAND)
+            command_text = self._listen_for_command(timeout_seconds=self.config.awake_timeout_seconds)
+            if not command_text:
+                if self.state != AssistantState.STOPPED:
+                    self.speak("I haven't heard anything for a while, sir. Going back to sleep.")
+                return
+
+            print(f"u = {command_text}")
+            self.handle_text_command(command_text, interactive_voice=True, confirm=True)
+
     def run_voice_loop(self) -> None:
-        """Continuous wake-word voice loop with graceful shutdown."""
+        """Continuous wake-word voice loop with stay-awake session and graceful shutdown."""
         if self.audio_source is None or self.recognizer is None:
             raise AudioError("Voice mode requires both an audio source and a speech recognizer.")
 
@@ -256,20 +270,15 @@ class JarvisAssistant:
                 if inline_command:
                     print(f"u = {inline_command}")
                     self.handle_text_command(inline_command, interactive_voice=True, confirm=True)
-                    continue
+                else:
+                    self._set_state(AssistantState.AWAITING_COMMAND)
+                    self.speak("Yes, sir.")
 
-                self._set_state(AssistantState.AWAITING_COMMAND)
-                self.speak("Yes, sir.")
-                command_text = self._listen_for_command()
-                if not command_text:
-                    self.speak("I didn't hear a command, sir. Going back to sleep.")
-                    continue
-
-                print(f"u = {command_text}")
-                self.handle_text_command(command_text, interactive_voice=True, confirm=True)
+                # Stay awake so follow-up commands don't require repeating "Jarvis".
+                self._run_awake_session()
         except KeyboardInterrupt:
             logger.info("Voice loop interrupted by user.")
-            self.speak("Stopping now. Goodbye.")
+            self.speak("Stopping now. Goodbye, sir.")
         finally:
             self._set_state(AssistantState.STOPPED)
             self.audio_source.stop()
