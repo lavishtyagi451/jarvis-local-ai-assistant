@@ -15,7 +15,21 @@ class IntentType(str, Enum):
     GET_TIME = "get_time"
     GET_DATE = "get_date"
     STOP_LISTENING = "stop_listening"
+    CANCEL_TASK = "cancel_task"
     HELP = "help"
+    # Screen-aware intents
+    OBSERVE_SCREEN = "observe_screen"
+    CLICK_ELEMENT = "click_element"
+    TYPE_TEXT = "type_text"
+    SCROLL = "scroll"
+    PRESS_KEY = "press_key"
+    GO_BACK = "go_back"
+    PAUSE_MEDIA = "pause_media"
+    # Multi-step / meta
+    MULTI_STEP = "multi_step"
+    CAPABILITY_CHECK = "capability_check"
+    MEMORY_INSPECT = "memory_inspect"
+    MEMORY_CLEAR = "memory_clear"
     UNKNOWN = "unknown"
 
 

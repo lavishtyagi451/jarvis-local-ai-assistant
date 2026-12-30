@@ -16,14 +16,21 @@ _POLITE_PREFIXES = (
 
 _STOP_PHRASES = {
     "stop listening",
-    "stop",
     "quit",
     "exit",
     "goodbye",
     "bye",
     "shut down",
     "shutdown",
-    "sleep",
+}
+
+_CANCEL_PHRASES = {
+    "stop",
+    "cancel",
+    "cancel task",
+    "abort",
+    "never mind",
+    "nevermind",
 }
 
 _HELP_PHRASES = {
@@ -32,6 +39,21 @@ _HELP_PHRASES = {
     "commands",
     "list commands",
 }
+
+_OBSERVE_PHRASES = {
+    "what is on my screen",
+    "what's on my screen",
+    "describe my screen",
+    "read my screen",
+    "look at my screen",
+    "observe screen",
+    "check screen",
+    "what do you see",
+}
+
+_GO_BACK_PHRASES = {"go back", "back", "previous page"}
+_PAUSE_MEDIA_PHRASES = {"pause", "pause the video", "pause video", "play pause", "resume", "resume video", "resume the video"}
+_SUBMIT_SEARCH_PHRASES = {"search it", "submit search", "submit it", "press enter", "hit enter"}
 
 _TIME_PATTERNS = (
     r"\bwhat(?:'s| is) the time\b",
@@ -100,8 +122,76 @@ class CommandParser:
         if normalized in _STOP_PHRASES:
             return ParsedCommand(IntentType.STOP_LISTENING, raw_text, normalized)
 
+        if normalized in _CANCEL_PHRASES:
+            return ParsedCommand(IntentType.CANCEL_TASK, raw_text, normalized)
+
         if normalized in _HELP_PHRASES:
             return ParsedCommand(IntentType.HELP, raw_text, normalized)
+
+        if normalized in _OBSERVE_PHRASES:
+            return ParsedCommand(IntentType.OBSERVE_SCREEN, raw_text, normalized)
+
+        if normalized in _GO_BACK_PHRASES:
+            return ParsedCommand(IntentType.GO_BACK, raw_text, normalized)
+
+        if normalized in _PAUSE_MEDIA_PHRASES:
+            return ParsedCommand(IntentType.PAUSE_MEDIA, raw_text, normalized)
+
+        if normalized in _SUBMIT_SEARCH_PHRASES:
+            return ParsedCommand(IntentType.PRESS_KEY, raw_text, normalized, target="enter")
+
+        if normalized in {"show preferences", "my preferences", "inspect memory", "show memory"}:
+            return ParsedCommand(IntentType.MEMORY_INSPECT, raw_text, normalized)
+
+        if normalized in {"clear preferences", "clear memory", "forget everything", "reset memory"}:
+            return ParsedCommand(IntentType.MEMORY_CLEAR, raw_text, normalized)
+
+        # Scroll intents
+        if re.match(r"^scroll\s+down(?:\s+more|\s+a\s+bit)?$", normalized):
+            return ParsedCommand(IntentType.SCROLL, raw_text, normalized, target="down")
+        if re.match(r"^scroll\s+up(?:\s+more|\s+a\s+bit)?$", normalized):
+            return ParsedCommand(IntentType.SCROLL, raw_text, normalized, target="up")
+
+        # Key press intent
+        press_match = re.match(r"^(?:press|hit)\s+(enter|return|space|escape|esc|tab|backspace|up|down|left|right)$", normalized)
+        if press_match:
+            return ParsedCommand(IntentType.PRESS_KEY, raw_text, normalized, target=press_match.group(1))
+
+        # Type / write into a specific field: "type Python tutorials into the search bar"
+        type_into = re.match(r"^(?:type|write|enter)\s+(.+?)\s+(?:into|in)\s+(?:the\s+)?(.+)$", normalized)
+        if type_into:
+            text_val = type_into.group(1).strip()
+            field_val = type_into.group(2).strip()
+            return ParsedCommand(IntentType.TYPE_TEXT, raw_text, normalized, target=text_val, slots={"field": field_val})
+
+        # Type / write into best visible search/input field: "write Antigravity course"
+        type_simple = re.match(r"^(?:type|write)\s+(.+)$", normalized)
+        if type_simple:
+            return ParsedCommand(IntentType.TYPE_TEXT, raw_text, normalized, target=type_simple.group(1).strip())
+
+        # Click / open ordinal result on screen: "open the first video", "click the second button", "click search"
+        ordinal_open = re.match(
+            r"^(?:open|click|select|tap)\s+(?:the\s+)?((?:first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th)\s+(?:video|result|link|button|field|box|input|one))$",
+            normalized,
+        )
+        if ordinal_open:
+            return ParsedCommand(IntentType.CLICK_ELEMENT, raw_text, normalized, target=ordinal_open.group(1).strip())
+
+        click_match = re.match(r"^(?:click|tap|press)\s+(?:on\s+)?(?:the\s+)?(.+)$", normalized)
+        if click_match:
+            return ParsedCommand(IntentType.CLICK_ELEMENT, raw_text, normalized, target=click_match.group(1).strip())
+
+        # Multi-step check (comma/then-separated action sequences like "open YouTube, search for X, and open the first video")
+        if ("," in raw_text or " and then " in normalized or " then " in normalized) and len(normalized.split()) >= 5:
+            clauses = re.split(
+                r"(?:,\s*(?:and\s+)?|\s+and\s+then\s+|\s+then\s+)",
+                normalized,
+            )
+            valid_clauses = [c.strip() for c in clauses if c.strip()]
+            if len(valid_clauses) >= 2:
+                # Only treat as MULTI_STEP if this isn't simply "open youtube and search for ..."
+                if not re.match(r"^(?:open|go\s+to)\s+youtube\s+and\s+(?:search|play|look\s+up)\b", normalized):
+                    return ParsedCommand(IntentType.MULTI_STEP, raw_text, normalized, target=normalized)
 
         for pattern in _TIME_PATTERNS:
             if re.search(pattern, normalized):
