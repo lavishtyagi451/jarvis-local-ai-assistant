@@ -145,6 +145,7 @@ class JarvisAssistant:
                 self.recognizer.reset()
 
                 if inline_command:
+                    print(f"u = {inline_command}")
                     self.handle_text_command(inline_command)
                     continue
 
@@ -155,6 +156,7 @@ class JarvisAssistant:
                     self.speak("I didn't hear a command. Going back to sleep.")
                     continue
 
+                print(f"u = {command_text}")
                 self.handle_text_command(command_text)
         except KeyboardInterrupt:
             logger.info("Voice loop interrupted by user.")

@@ -111,13 +111,24 @@ class CommandParser:
             if re.search(pattern, normalized):
                 return ParsedCommand(IntentType.GET_DATE, raw_text, normalized)
 
-        # YouTube playback/search intent
+        # YouTube playback/search intent (including compound "open youtube and search for ...")
+        yt_compound = re.match(
+            r"^(?:open|go\s+to)\s+youtube\s+and\s+(?:search\s+(?:for\s+)?|play\s+|look\s+up\s+)(.+)$",
+            normalized,
+        )
+        if yt_compound:
+            query = yt_compound.group(1).strip()
+            return ParsedCommand(IntentType.YOUTUBE_SEARCH, raw_text, normalized, target=query)
+
         yt_play = re.match(r"^play\s+(.+?)\s+on\s+youtube$", normalized)
         if yt_play:
             query = yt_play.group(1).strip()
             return ParsedCommand(IntentType.YOUTUBE_SEARCH, raw_text, normalized, target=query)
 
-        yt_search = re.match(r"^(?:search\s+youtube\s+for|youtube\s+search\s+for|search\s+on\s+youtube\s+for)\s+(.+)$", normalized)
+        yt_search = re.match(
+            r"^(?:search\s+youtube\s+for|youtube\s+search\s+for|search\s+on\s+youtube\s+for|search\s+youtube|youtube\s+search)\s+(.+)$",
+            normalized,
+        )
         if yt_search:
             query = yt_search.group(1).strip()
             return ParsedCommand(IntentType.YOUTUBE_SEARCH, raw_text, normalized, target=query)
@@ -128,8 +139,8 @@ class CommandParser:
             query = web_search.group(1).strip()
             return ParsedCommand(IntentType.WEB_SEARCH, raw_text, normalized, target=query)
 
-        # Open / launch intent
-        open_match = re.match(r"^(?:open|launch|start)\s+(.+)$", normalized)
+        # Open / launch / go to intent
+        open_match = re.match(r"^(?:open|launch|start|go\s+to)\s+(.+)$", normalized)
         if open_match:
             raw_target = open_match.group(1).strip()
             folder_candidate = _strip_my_and_folder(raw_target)

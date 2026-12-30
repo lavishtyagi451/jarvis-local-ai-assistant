@@ -40,6 +40,10 @@ class TestCommandParser(unittest.TestCase):
         self.assertEqual(parsed.intent, IntentType.YOUTUBE_SEARCH)
         self.assertEqual(parsed.target, "lo-fi music")
 
+        compound = self.parser.parse("open YouTube and search for anti gravity full course")
+        self.assertEqual(compound.intent, IntentType.YOUTUBE_SEARCH)
+        self.assertEqual(compound.target, "anti gravity full course")
+
     def test_time_and_date(self) -> None:
         self.assertEqual(self.parser.parse("Jarvis, what time is it?").intent, IntentType.GET_TIME)
         self.assertEqual(self.parser.parse("Jarvis, what is today's date?").intent, IntentType.GET_DATE)
