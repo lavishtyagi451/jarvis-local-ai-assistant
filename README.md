@@ -4,8 +4,10 @@ A modular, offline-first Python desktop voice assistant for Windows that listens
 
 ## Features
 
-- **Offline-first voice pipeline**: Local speech-to-text via **Vosk**, microphone capture via **sounddevice**, and local text-to-speech via **pyttsx3** (Windows SAPI5).
-- **Wake-word listening state machine**: Continuously waits for `"Jarvis"`, acknowledges via speech, handles inline commands (e.g., `"Jarvis, open Chrome"`), enforces command timeouts, and prevents self-triggering using microphone buffer clearing and a post-speech cooldown.
+- **Offline-first voice pipeline**: Local speech-to-text via **Vosk** (`vosk-model-en-us-0.22-lgraph` for high accuracy on CPU), microphone capture via **sounddevice**, and local text-to-speech via **pyttsx3** (Windows SAPI5) enabled in **both voice and interactive text mode**.
+- **Wake-word listening state machine**: Continuously waits for `"Jarvis"`, responds with `"Yes, sir."`, handles inline commands (e.g., `"Jarvis, open Chrome"`), asks `"Should I do that command?"` before running desktop/web actions, enforces command timeouts, and prevents self-triggering using microphone buffer clearing and a post-speech cooldown.
+- **Self-learning command memory**: Stores user-taught phrase → built-in command aliases in `learned_commands.json` (gitignored) so Jarvis remembers custom phrasings permanently.
+- **Optional free LLM brain (OpenRouter)**: Set `OPENROUTER_API_KEY` in your environment to give Jarvis conversational answers and intelligent mapping to safe, allowlisted intents using OpenRouter's free models (zero extra Python packages—uses stdlib `urllib.request`).
 - **Keyboard/text fallback**: Full interactive CLI mode (`--mode text`) and single-command mode (`--once`) requiring no microphone or speech model.
 - **Safe desktop automation**: Explicit app registry (`config.json`) using `subprocess.Popen` argument lists (`shell=False`)—never executes arbitrary shell commands from spoken input.
 - **Web & YouTube search**: Properly URL-encoded Google and YouTube search URLs. Clearly reports when direct playback is unavailable and opens matching YouTube results.
@@ -86,11 +88,17 @@ jarvis-local-assistant/
    ```
 
 3. **Download an offline Vosk model** (required for `--mode voice`)
-   - Visit [Vosk Models](https://alphacephei.com/vosk/models) and download `vosk-model-small-en-us-0.15`.
+   - Visit [Vosk Models](https://alphacephei.com/vosk/models) and download `vosk-model-en-us-0.22-lgraph` (~128 MB, recommended for accuracy + CPU speed).
    - Extract it into the project so the path matches:
      ```text
-     models/vosk-model-small-en-us-0.15/
+     models/vosk-model-en-us-0.22-lgraph/
      ```
+
+4. **Optional: Enable the free OpenRouter LLM brain**
+   ```powershell
+   $env:OPENROUTER_API_KEY = "your-free-openrouter-key"
+   ```
+   When set, Jarvis uses `openrouter_model` (default: `meta-llama/llama-3.3-70b-instruct:free`) to answer general questions and map natural phrasings to safe built-in commands. Never commit your API key.
 
 4. **Create local configuration** (optional)
    ```powershell
