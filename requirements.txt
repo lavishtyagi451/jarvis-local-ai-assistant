@@ -1,0 +1,4 @@
+# Core optional voice dependencies (text mode works with Python stdlib only)
+vosk>=0.3.45
+sounddevice>=0.4.6
+pyttsx3>=2.90

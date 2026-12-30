@@ -1,0 +1,31 @@
+{
+  "assistant_name": "Jarvis",
+  "wake_word": "jarvis",
+  "mode": "text",
+  "sample_rate": 16000,
+  "block_size": 4000,
+  "command_timeout_seconds": 8.0,
+  "post_speech_cooldown_seconds": 0.6,
+  "vosk_model_path": "models/vosk-model-small-en-us-0.15",
+  "tts_rate": 180,
+  "tts_volume": 1.0,
+  "search_engine_url": "https://www.google.com/search?q={query}",
+  "youtube_search_url": "https://www.youtube.com/results?search_query={query}",
+  "log_file": "logs/jarvis.log",
+  "log_level": "INFO",
+  "apps": {
+    "chrome": ["chrome.exe"],
+    "google chrome": ["chrome.exe"],
+    "notepad": ["notepad.exe"],
+    "calculator": ["calc.exe"],
+    "calc": ["calc.exe"],
+    "vs code": ["code.cmd"],
+    "vscode": ["code.cmd"],
+    "visual studio code": ["code.cmd"]
+  },
+  "websites": {
+    "youtube": "https://www.youtube.com",
+    "google": "https://www.google.com",
+    "github": "https://github.com"
+  }
+}
