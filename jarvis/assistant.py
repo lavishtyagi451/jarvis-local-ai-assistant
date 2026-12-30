@@ -492,7 +492,7 @@ class JarvisAssistant:
 
                 # If wake word matched only a partial hypothesis, grab the rest of the same utterance.
                 if transcript is None:
-                    transcript = self._wait_for_inline_final(grace_seconds=2.0) or candidate
+                    transcript = self._wait_for_inline_final(grace_seconds=0.7) or candidate
 
                 inline_command = self.wake_detector.strip_wake_word(transcript or "")
                 self.recognizer.reset()

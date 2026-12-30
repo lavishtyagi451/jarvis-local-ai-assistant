@@ -194,7 +194,7 @@ class JarvisUIHub:
                 )
                 self._voice_thread.start()
         elif not enabled:
-            self.assistant.state = AssistantState.IDLE
+            self.assistant.state = AssistantState.STOPPED
             if self.assistant.audio_source is not None:
                 try:
                     self.assistant.audio_source.stop()

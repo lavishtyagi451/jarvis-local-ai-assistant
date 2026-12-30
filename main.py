@@ -206,6 +206,7 @@ def main(argv: list[str] | None = None) -> int:
                 ollama=ollama,
                 voice_factory=_init_voice,
             )
+            hub.set_mic(True)
             launch_desktop_ui(hub, open_main_on_start=True)
         elif mode == "voice":
             assistant = build_assistant(config, mode="voice", use_tts=True)

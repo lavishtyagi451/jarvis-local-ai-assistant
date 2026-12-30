@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import shutil
+import socket
 import subprocess
 import threading
 import webbrowser
@@ -11,6 +12,15 @@ import webbrowser
 from jarvis.ui.server import JarvisUIHub, create_app
 
 logger = logging.getLogger("jarvis.ui.desktop_app")
+
+
+def _find_free_port(host: str, preferred_port: int, attempts: int = 20) -> int:
+    """Return preferred_port if available, otherwise the next free port."""
+    for candidate in range(preferred_port, preferred_port + attempts):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            if sock.connect_ex((host, candidate)) != 0:
+                return candidate
+    return preferred_port
 
 
 def _create_tray_icon_image():  # type: ignore[no-untyped-def]
@@ -49,14 +59,18 @@ def launch_desktop_ui(
     """Start the local FastAPI UI server and Windows System Tray icon."""
     import uvicorn
 
+    chosen_port = _find_free_port(host, port)
+    if chosen_port != port:
+        logger.info("Port %d already in use; using port %d instead.", port, chosen_port)
+
     app = create_app(hub)
-    config = uvicorn.Config(app, host=host, port=port, log_level="warning")
+    config = uvicorn.Config(app, host=host, port=chosen_port, log_level="warning")
     server = uvicorn.Server(config)
 
     server_thread = threading.Thread(target=server.run, name="jarvis-ui-server", daemon=True)
     server_thread.start()
 
-    base_url = f"http://{host}:{port}"
+    base_url = f"http://{host}:{chosen_port}"
     logger.info("Jarvis UI running at %s (Mini-Bar: %s/mini)", base_url, base_url)
     print(f"Jarvis Main App: {base_url}", flush=True)
     print(f"Jarvis Mini-Bar: {base_url}/mini", flush=True)
