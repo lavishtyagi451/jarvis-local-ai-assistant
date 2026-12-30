@@ -50,7 +50,7 @@ class AssistantConfig:
     whisper_model_size: str = "base.en"
     tts_rate: int = 190
     tts_volume: float = 1.0
-    openrouter_model: str = "openrouter/free"
+    openrouter_model: str = "google/gemini-2.0-flash-exp:free"
     ollama_enabled: bool = False
     ollama_model: str = "qwen2.5:3b"
     developer_mode: bool = False
@@ -144,7 +144,7 @@ def load_config(config_path: str | Path | None = None) -> AssistantConfig:
         whisper_model_size=str(raw_data.get("whisper_model_size", "base.en")),
         tts_rate=int(raw_data.get("tts_rate", 190)),
         tts_volume=float(raw_data.get("tts_volume", 1.0)),
-        openrouter_model=str(raw_data.get("openrouter_model", "openrouter/free")),
+        openrouter_model=str(raw_data.get("openrouter_model", "google/gemini-2.0-flash-exp:free")),
         ollama_enabled=bool(raw_data.get("ollama_enabled", False)),
         ollama_model=str(raw_data.get("ollama_model", "qwen2.5:3b")),
         developer_mode=bool(raw_data.get("developer_mode", False)),

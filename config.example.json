@@ -13,7 +13,7 @@
   "whisper_model_size": "base.en",
   "tts_rate": 190,
   "tts_volume": 1.0,
-  "openrouter_model": "openrouter/free",
+  "openrouter_model": "google/gemini-2.0-flash-exp:free",
   "ollama_enabled": false,
   "ollama_model": "qwen2.5:3b",
   "developer_mode": false,

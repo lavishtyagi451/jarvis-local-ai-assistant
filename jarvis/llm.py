@@ -67,6 +67,9 @@ class LLMProvider(Protocol):
 
 
 def _build_user_message(user_text: str, context_summary: str = "", screen_summary: str = "") -> str:
+    # If the prompt enhancer already formatted the prompt, pass it cleanly without duplicating headers.
+    if "Task framing:" in user_text and "Optimized user request:" in user_text:
+        return user_text
     parts = []
     if context_summary:
         parts.append(f"Recent context:\n{context_summary}")
@@ -187,10 +190,13 @@ class OpenRouterBrain:
     def __init__(
         self,
         api_key: str | None = None,
-        model: str = "openrouter/free",
+        model: str = "google/gemini-2.0-flash-exp:free",
         base_url: str = "https://openrouter.ai/api/v1/chat/completions",
         timeout_seconds: float = 15.0,
-        fallback_models: tuple[str, ...] = ("openrouter/free",),
+        fallback_models: tuple[str, ...] = (
+            "qwen/qwen-2.5-72b-instruct:free",
+            "openrouter/free",
+        ),
     ) -> None:
         self.api_key = (api_key or os.environ.get("OPENROUTER_API_KEY") or "").strip()
         self.model = model

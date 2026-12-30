@@ -17,6 +17,7 @@ from jarvis.dev_proposals import generate_improvement_proposal
 from jarvis.llm import LLMProvider
 from jarvis.memory import CapabilityStore, CommandMemory, PreferenceStore
 from jarvis.metrics import LatencyTracker
+from jarvis.prompt_enhancer import PromptEnhancer
 from jarvis.responses import AssistantReply, ResponseStatus, sanitize_reply
 from jarvis.speech.base import SpeechRecognizer, TextToSpeech
 from jarvis.speech.wake_word import KeywordWakeWordDetector
@@ -78,6 +79,7 @@ class JarvisAssistant:
         self.preferences = preferences
         self.capabilities = capabilities
         self.metrics = metrics or LatencyTracker()
+        self.prompt_enhancer = PromptEnhancer(config.wake_word)
         self.state = AssistantState.IDLE
         self._last_speech_end = 0.0
 
@@ -150,13 +152,22 @@ class JarvisAssistant:
         return raw_text
 
     def _query_llm(self, raw_text: str, screen_summary: str = ""):
-        """Query primary LLM provider, falling back to secondary if available."""
+        """Enhance raw input and query primary/fallback LLM providers."""
+        enhanced = self.prompt_enhancer.enhance(
+            raw_text,
+            context=self.context,
+            screen_summary=screen_summary,
+        )
         context_summary = self.context.summarize_for_llm()
         for provider in (self.llm_brain, self.fallback_llm):
             if provider is None or not provider.enabled:
                 continue
             with self.metrics.measure("llm_inference_ms"):
-                response = provider.ask(raw_text, context_summary=context_summary, screen_summary=screen_summary)
+                response = provider.ask(
+                    enhanced.formatted_prompt,
+                    context_summary=context_summary,
+                    screen_summary=screen_summary,
+                )
             if response is not None:
                 return response
         return None
